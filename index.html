@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PRO Engineer</title>
-<meta name="claude:search" content="Opening and connect screen for the PRO Engineer sprayer control app by JRH Electronics. A red circuit-style logo powers up, then a title screen with a sprayer photo and a Connect button links the phone to the Bluetooth interface. Once connected, three press-and-hold control screens: Spray (master, PTO, pressure, section cut, pressure and flow readouts), Hydraulics (boom lift, folds, tilt, incline) and Steering (2WS/4WS, manual steer). The preview simulates the connection.">
+<meta name="claude:search" content="Opening and connect screen for the PRO Engineer sprayer control app by JRH Electronics. A red circuit-style logo powers up, then a title screen with a sprayer photo and a Connect button links the phone to the Bluetooth interface. Once connected, three press-and-hold control screens: Spray (master, PTO, spray line tick boxes, pressure, section cut, pressure and flow readouts), Hydraulics (boom lift, folds, tilt, incline) and Steering (2WS/4WS, manual steer). The preview simulates the connection.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <style>
@@ -119,6 +119,13 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
 .readout output{font-size:34px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
 .readout small{margin-left:5px;font-size:15px;font-weight:600}
 .readout output.none{color:#9aa0b8}
+.lines{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.lines label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border:2px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font-size:18px;font-weight:700;cursor:pointer}
+.lines input{position:absolute;opacity:0;width:1px;height:1px}
+.lines label::before{content:"";width:16px;height:16px;border:2px solid currentColor;border-radius:3px}
+.lines label:has(:checked){background:var(--navy);color:#fff}
+.lines label:has(:checked)::before{background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z' fill='%23000'/%3E%3Cpath d='M3.5 8.5l3 3 6-7' stroke='%23fff' stroke-width='2.4' fill='none'/%3E%3C/svg%3E") center/100% luminance;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z' fill='%23fff'/%3E%3Cpath d='M3.5 8.5l3 3 6-7' stroke='%23000' stroke-width='2.4' fill='none'/%3E%3C/svg%3E") center/100% luminance}
+.lines label:has(:focus-visible){outline:3px solid var(--navy);outline-offset:2px}
 .tabs{display:flex;border-top:1px solid #dde1ec;padding-bottom:env(safe-area-inset-bottom);background:var(--paper)}
 .tabs button{flex:1;min-height:60px;margin-top:-1px;border:0;border-top:3px solid transparent;background:none;color:#7a819f;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .tabs [aria-selected=true]{color:var(--navy);border-top-color:var(--red)}
@@ -188,6 +195,15 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
         <div class="row tall">
           <button class="hold red" type="button" data-cmd="master">Master<em class="lamp" data-status="master">State not read</em></button>
           <button class="hold" type="button" data-cmd="pto">PTO<em class="lamp" data-status="pto">State not read</em></button>
+        </div>
+      </div>
+      <!-- Spray line select: the one control that is a tick box, not press and hold -->
+      <div class="group fixed"><h2>Spray lines</h2>
+        <div class="lines">
+          <label><input type="checkbox" data-line="1">1</label>
+          <label><input type="checkbox" data-line="2">2</label>
+          <label><input type="checkbox" data-line="3">3</label>
+          <label><input type="checkbox" data-line="4">4</label>
         </div>
       </div>
       <div class="group"><h2>Pressure</h2>
@@ -274,7 +290,7 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
 </form></dialog>
 <script>
 {
-  const APP_VERSION = '0.3.0';   // the only place the version is set
+  const APP_VERSION = '0.3.1';   // the only place the version is set
   const LOGO_HOLD_MS = 2700;     // logo alone on screen, including its power-up
 
   const splash = document.getElementById('splash');
@@ -487,7 +503,7 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
   // (button down / button up) and the heartbeat. PTO and master send a press only: the machine toggles them.
   function transmit(reason) {
     if (!live) return;
-    if (reason) console.debug('[PRO Engineer] held:', [...held.keys()].join(', ') || 'nothing');
+    if (reason) console.debug('[PRO Engineer] held:', [...held.keys()].join(', ') || 'nothing', '| lines:', sprayLines().join(',') || 'none');
   }
 
   function changed() {
@@ -524,6 +540,16 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
     held.clear();
     changed();
   }
+
+  // Spray lines 1-4: tick boxes, sent as a set alongside the held buttons.
+  // They keep their ticks across a reconnect (nothing is re-sent until one changes or the heartbeat runs).
+  const lineBoxes = [...control.querySelectorAll('[data-line]')];
+  const sprayLines = () => lineBoxes.filter(x => x.checked).map(x => +x.dataset.line);
+  for (const x of lineBoxes) x.addEventListener('change', () => {
+    if (!live) { x.checked = !x.checked; return; }
+    navigator.vibrate?.(10);
+    transmit('lines');
+  });
 
   for (const b of buttons) {
     b.addEventListener('pointerdown', e => {
