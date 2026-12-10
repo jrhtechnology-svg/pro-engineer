@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PRO Engineer</title>
-<meta name="claude:search" content="Opening and connect screen for the PRO Engineer sprayer control app by JRH Electronics. A red circuit-style logo powers up, then a title screen with a sprayer photo and a Connect button links the phone to the Bluetooth interface. Once connected, three press-and-hold control screens: Spray (master, PTO, spray line tick boxes, pressure, section cut, pressure and flow readouts), Hydraulics (boom lift, folds, tilt, incline) and Steering (2WS/4WS, manual steer). The preview simulates the connection.">
+<meta name="claude:search" content="Opening and connect screen for the PRO Engineer sprayer control app by JRH Electronics. A red circuit-style logo powers up, then a title screen with a sprayer photo and a Connect button links the phone to the Bluetooth interface. Once connected, three press-and-hold control screens: Spray (master, PTO, spray line tick boxes, pressure auto/manual and up/down, section cut, pressure and flow readouts), Hydraulics (boom lift, folds, tilt, incline) and Steering (2WS/4WS, manual steer). The preview simulates the connection.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <style>
@@ -100,6 +100,8 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
 .group.fixed{flex:none}
 .group h2{margin:0;font:normal 700 12px/16px system-ui,Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#5a6286}
 .row{display:flex;gap:8px;flex:1 1 0;min-height:56px;max-height:104px}
+.row.three .hold{font-size:15px}
+.row.three .hold em{font-size:12px}
 .row.tall{min-height:76px;max-height:150px}
 .hold{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;border:2px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font:inherit;font-size:18px;font-weight:700;line-height:1.1;text-align:center;cursor:pointer;touch-action:none;-webkit-touch-callout:none;user-select:none}
 .hold .cap{font:normal 600 12px/14px system-ui,Arial,sans-serif;letter-spacing:.02em}
@@ -206,9 +208,11 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
           <label><input type="checkbox" data-line="4">4</label>
         </div>
       </div>
-      <div class="group"><h2>Pressure</h2>
-        <div class="row">
+      <div class="group"><h2>Pressure control</h2>
+        <div class="row three">
           <button class="hold" type="button" data-cmd="pressure-down" data-opp="pressure-up"><svg><use href="#i-minus"/></svg>Decrease</button>
+          <!-- Press only: the master job computer toggles its control loop and reports Auto or Manual -->
+          <button class="hold" type="button" data-cmd="auto-manual" aria-label="Auto / manual">Auto/Man<em class="lamp" data-status="loop">Not read</em></button>
           <button class="hold" type="button" data-cmd="pressure-up" data-opp="pressure-down"><svg><use href="#i-plus"/></svg>Increase</button>
         </div>
       </div>
@@ -290,7 +294,7 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
 </form></dialog>
 <script>
 {
-  const APP_VERSION = '0.3.1';   // the only place the version is set
+  const APP_VERSION = '0.3.2';   // the only place the version is set
   const LOGO_HOLD_MS = 2700;     // logo alone on screen, including its power-up
 
   const splash = document.getElementById('splash');
@@ -599,13 +603,19 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
     el.dataset.on = on;
     el.textContent = on == null ? 'State not read' : on ? 'On' : 'Off';
   }
+  // Master's pressure control loop: 'auto', 'manual' or null (not read yet). Lamp lit = Auto.
+  function setLoop(mode) {
+    const el = control.querySelector('[data-status="loop"]');
+    el.dataset.on = mode == null ? null : mode === 'auto';
+    el.textContent = mode == null ? 'Not read' : mode === 'auto' ? 'Auto' : 'Manual';
+  }
   function setReading(id, text) {
     const el = $(id);
     el.textContent = text ?? '–';
     el.classList.toggle('none', text == null);
   }
   const reset = () => {
-    setLamp('master', null); setLamp('pto', null);
+    setLamp('master', null); setLamp('pto', null); setLoop(null);
     setReading('read-pressure', null); setReading('read-flow', null); setReading('read-steer', null);
   };
 
