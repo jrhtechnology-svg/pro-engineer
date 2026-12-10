@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PRO Engineer</title>
-<meta name="claude:search" content="Opening and connect screen for the PRO Engineer sprayer control app by JRH Electronics. A red circuit-style logo powers up on white, then fades to a title screen with a sprayer photo and a Connect button that links the phone to the Bluetooth interface. The preview simulates the connection, including a lost signal and reconnect.">
+<meta name="claude:search" content="Opening and connect screen for the PRO Engineer sprayer control app by JRH Electronics. A red circuit-style logo powers up, then a title screen with a sprayer photo and a Connect button links the phone to the Bluetooth interface. Once connected, three press-and-hold control screens: Spray (master, PTO, pressure, section cut, pressure and flow readouts), Hydraulics (boom lift, folds, tilt, incline) and Steering (2WS/4WS, manual steer). The preview simulates the connection.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <style>
@@ -81,6 +81,49 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
   .name{font-size:clamp(20px,3vw,48px);margin-top:clamp(12px,2vw,30px)}
 }
 
+/* ---- control screens: portrait, outside at the machine, every control is press and hold ---- */
+#control{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;background:var(--paper);touch-action:manipulation}
+#control[hidden]{display:none}
+.bar{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px 16px;border-bottom:1px solid #dde1ec}
+.who{flex:1;min-width:0}
+.who b{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;white-space:nowrap}
+.who b::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--ok)}
+.who small{display:block;margin-top:2px;font:normal 400 13px/18px system-ui,Arial,sans-serif;color:#5a6286;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who small.busy{color:var(--navy);font-weight:600}
+.bar .btn{flex:none;min-height:44px;padding:0 14px;font-size:15px}
+.bar .sim{flex:none;min-height:44px;padding:0 4px;border:0;background:none;color:var(--navy);font:normal 400 13px system-ui,Arial,sans-serif;text-decoration:underline;cursor:pointer}
+.bar .sim[hidden]{display:none}
+.screens{flex:1;min-height:0;position:relative}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;padding:12px 14px;overflow-y:auto}
+.screen[hidden]{display:none}
+.group{display:flex;flex-direction:column;gap:6px;flex:1 1 auto}
+.group.fixed{flex:none}
+.group h2{margin:0;font:normal 700 12px/16px system-ui,Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#5a6286}
+.row{display:flex;gap:8px;flex:1 1 0;min-height:56px;max-height:104px}
+.row.tall{min-height:76px;max-height:150px}
+.hold{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;border:2px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font:inherit;font-size:18px;font-weight:700;line-height:1.1;text-align:center;cursor:pointer;touch-action:none;-webkit-touch-callout:none;user-select:none}
+.hold .cap{font:normal 600 12px/14px system-ui,Arial,sans-serif;letter-spacing:.02em}
+.hold em{font:normal 400 12px/14px system-ui,Arial,sans-serif;opacity:.8}
+.hold svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.hold.red{border-color:var(--red);color:var(--red)}
+.hold.on{background:var(--navy);color:#fff;transform:translateY(1px)}
+.hold.red.on{background:var(--red)}
+.hold:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.hold .lamp{display:inline-flex;align-items:center;gap:6px}
+.hold .lamp::before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid currentColor;opacity:.6}
+.hold .lamp[data-on=true]::before{background:var(--ok);border-color:var(--ok);opacity:1}
+.readouts{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.readout{margin:0;padding:10px 12px;border-radius:8px;background:#eef1f7}
+.readout.wide{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between}
+.readout span{display:block;font:normal 600 13px/18px system-ui,Arial,sans-serif;color:#5a6286}
+.readout output{font-size:34px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.readout small{margin-left:5px;font-size:15px;font-weight:600}
+.readout output.none{color:#9aa0b8}
+.tabs{display:flex;border-top:1px solid #dde1ec;padding-bottom:env(safe-area-inset-bottom);background:var(--paper)}
+.tabs button{flex:1;min-height:60px;margin-top:-1px;border:0;border-top:3px solid transparent;background:none;color:#7a819f;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.tabs [aria-selected=true]{color:var(--navy);border-top-color:var(--red)}
+.tabs button:focus-visible{outline:3px solid var(--navy);outline-offset:-3px}
+
 .skip *,.skip{animation-duration:0s!important;animation-delay:0s!important}
 @media (prefers-reduced-motion:reduce){
   .logo *{animation-duration:0s!important;animation-delay:0s!important}
@@ -119,6 +162,110 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
   <!-- Preview only: shown when the page runs inside a frame, never when hosted on its own -->
   <div class="preview" hidden><button id="drop" type="button" hidden>Simulate lost signal</button><button id="replay" type="button">Replay</button></div>
 </main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+</svg>
+<!-- Control screens. Shown on link-up, hidden on link-down.
+     Every .hold button is press and hold: data-cmd is what it sends, data-opp the command it can never run with. -->
+<main id="control" hidden aria-label="Machine controls">
+  <header class="bar">
+    <div class="who"><b id="ctl-device">Interface</b><small id="ctl-held" aria-live="polite"></small></div>
+    <button class="sim" id="ctl-drop" type="button" hidden>Lose signal</button>
+    <button class="btn quiet" id="ctl-close" type="button">Disconnect</button>
+  </header>
+  <div class="screens">
+    <section class="screen" id="screen-spray" aria-label="Spray">
+      <div class="readouts">
+        <p class="readout"><span>Pressure</span><output id="read-pressure" class="none">–</output><small>bar</small></p>
+        <p class="readout"><span>Flowmeter 1</span><output id="read-flow" class="none">–</output><small>L/min</small></p>
+      </div>
+      <div class="group"><h2>Spray</h2>
+        <div class="row tall">
+          <button class="hold red" type="button" data-cmd="master">Master<em class="lamp" data-status="master">State not read</em></button>
+          <button class="hold" type="button" data-cmd="pto">PTO<em class="lamp" data-status="pto">State not read</em></button>
+        </div>
+      </div>
+      <div class="group"><h2>Pressure</h2>
+        <div class="row">
+          <button class="hold" type="button" data-cmd="pressure-down" data-opp="pressure-up"><svg><use href="#i-minus"/></svg>Decrease</button>
+          <button class="hold" type="button" data-cmd="pressure-up" data-opp="pressure-down"><svg><use href="#i-plus"/></svg>Increase</button>
+        </div>
+      </div>
+      <div class="group"><h2>Sections</h2>
+        <div class="row">
+          <button class="hold" type="button" data-cmd="section-cut-left" data-opp="section-reset"><span class="cap">Cut</span><svg><use href="#i-left"/></svg>Left</button>
+          <button class="hold" type="button" data-cmd="section-reset" data-opp="section-cut-left section-cut-right">Reset</button>
+          <button class="hold" type="button" data-cmd="section-cut-right" data-opp="section-reset"><span class="cap">Cut</span><svg><use href="#i-right"/></svg>Right</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-hydraulics" aria-label="Hydraulics" hidden>
+      <div class="group"><h2>Boom lift</h2>
+        <div class="row">
+          <button class="hold" type="button" data-cmd="boom-up" data-opp="boom-down"><svg><use href="#i-up"/></svg>Up</button>
+          <button class="hold" type="button" data-cmd="boom-down" data-opp="boom-up"><svg><use href="#i-down"/></svg>Down</button>
+        </div>
+      </div>
+      <div class="group"><h2>Folds</h2>
+        <div class="row">
+          <button class="hold" type="button" data-cmd="inner-in" data-opp="inner-out"><span class="cap">Inner</span>In</button>
+          <button class="hold" type="button" data-cmd="inner-out" data-opp="inner-in"><span class="cap">Inner</span>Out</button>
+        </div>
+        <div class="row">
+          <button class="hold" type="button" data-cmd="intermediate-in" data-opp="intermediate-out"><span class="cap">Intermediate</span>In</button>
+          <button class="hold" type="button" data-cmd="intermediate-out" data-opp="intermediate-in"><span class="cap">Intermediate</span>Out</button>
+        </div>
+        <div class="row">
+          <button class="hold" type="button" data-cmd="outer-in" data-opp="outer-out"><span class="cap">Outer</span>In</button>
+          <button class="hold" type="button" data-cmd="outer-out" data-opp="outer-in"><span class="cap">Outer</span>Out</button>
+        </div>
+      </div>
+      <div class="group"><h2>Tilt</h2>
+        <div class="row">
+          <button class="hold" type="button" data-cmd="tilt-left" data-opp="tilt-right"><span class="cap">Tilt</span>Left</button>
+          <button class="hold" type="button" data-cmd="tilt-right" data-opp="tilt-left"><span class="cap">Tilt</span>Right</button>
+        </div>
+      </div>
+      <div class="group"><h2>Incline</h2>
+        <div class="row">
+          <button class="hold" type="button" data-cmd="incline-left-up" aria-label="Incline left up" data-opp="incline-left-down"><span class="cap">Left</span><svg><use href="#i-up"/></svg></button>
+          <button class="hold" type="button" data-cmd="incline-left-down" aria-label="Incline left down" data-opp="incline-left-up"><span class="cap">Left</span><svg><use href="#i-down"/></svg></button>
+          <button class="hold" type="button" data-cmd="incline-right-up" aria-label="Incline right up" data-opp="incline-right-down"><span class="cap">Right</span><svg><use href="#i-up"/></svg></button>
+          <button class="hold" type="button" data-cmd="incline-right-down" aria-label="Incline right down" data-opp="incline-right-up"><span class="cap">Right</span><svg><use href="#i-down"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-steering" aria-label="Steering" hidden>
+      <div class="readouts">
+        <p class="readout wide"><span>Current steering mode</span><output id="read-steer" class="none">–</output></p>
+      </div>
+      <div class="group fixed"><h2>Steering mode</h2>
+        <div class="row">
+          <button class="hold" type="button" data-cmd="steer-2ws" data-opp="steer-4ws">2WS</button>
+          <button class="hold" type="button" data-cmd="steer-4ws" data-opp="steer-2ws">4WS</button>
+        </div>
+      </div>
+      <div class="group"><h2>Manual steer</h2>
+        <div class="row tall">
+          <button class="hold" type="button" data-cmd="steer-left" data-opp="steer-right"><svg><use href="#i-left"/></svg>Left</button>
+          <button class="hold" type="button" data-cmd="steer-right" data-opp="steer-left"><svg><use href="#i-right"/></svg>Right</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Screens">
+    <button type="button" role="tab" data-screen="spray" aria-selected="true">Spray</button>
+    <button type="button" role="tab" data-screen="hydraulics" aria-selected="false">Hydraulics</button>
+    <button type="button" role="tab" data-screen="steering" aria-selected="false">Steering</button>
+  </nav>
+</main>
 <dialog id="fake"><form method="dialog">
   <p><b>Choose an interface</b><small>Stand-in for the list Chrome shows on the phone</small></p>
   <label><input type="radio" name="dev" value="PRO Engineer 01" checked>PRO Engineer 01</label>
@@ -127,7 +274,7 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
 </form></dialog>
 <script>
 {
-  const APP_VERSION = '0.2.0';   // the only place the version is set
+  const APP_VERSION = '0.3.0';   // the only place the version is set
   const LOGO_HOLD_MS = 2700;     // logo alone on screen, including its power-up
 
   const splash = document.getElementById('splash');
@@ -308,6 +455,7 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
     else stop();
   });
   other.addEventListener('click', choose);
+  panel.addEventListener('link-close', stop);   // Disconnect on the control screen
 
   if (PREVIEW) {
     document.querySelector('.preview').hidden = false;
@@ -315,6 +463,148 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
   }
   if (PREVIEW || navigator.bluetooth) idle();
   else show('failed', 'Open this in Chrome', 'This browser cannot use Bluetooth. Use Chrome on an Android phone.', '');
+}
+</script>
+<script>
+/* ---- Control screens ----
+   Every button is hold-to-run: pressed while a finger is on it, released when the finger lifts,
+   slides off, the screen changes, the app goes to the background or the link drops.
+   A reconnect never resumes anything: a button has to be pressed again. */
+{
+  const HEARTBEAT_MS = 100;   // the interface should release everything after ~300 ms of silence
+  const SLIDE_OFF_PX = 12;    // a finger this far outside a button lets go of it
+  const PREVIEW = window.parent !== window;
+
+  const $ = id => document.getElementById(id);
+  const link = $('link'), control = $('control'), heldLine = $('ctl-held');
+  const buttons = [...control.querySelectorAll('.hold')];
+  const byCmd = new Map(buttons.map(b => [b.dataset.cmd, b]));
+  const held = new Map();     // cmd -> pointer id ('key' for keyboard)
+  let live = false, beat = 0;
+
+  // ---- what goes to the interface ----
+  // The command characteristic is not defined yet. When it is, transmit() writes the held set
+  // (button down / button up) and the heartbeat. PTO and master send a press only: the machine toggles them.
+  function transmit(reason) {
+    if (!live) return;
+    if (reason) console.debug('[PRO Engineer] held:', [...held.keys()].join(', ') || 'nothing');
+  }
+
+  function changed() {
+    transmit('change');
+    const names = [...held.keys()].map(cmd => label(byCmd.get(cmd)));
+    heldLine.textContent = names.length ? 'Running: ' + names.join(', ') : 'Hold to run. Let go to stop.';
+    heldLine.classList.toggle('busy', names.length > 0);
+  }
+  // Name for the "Running:" line, e.g. "Boom lift up", "Inner fold out", "Incline left up".
+  function label(b) {
+    if (b.getAttribute('aria-label')) return b.getAttribute('aria-label');
+    const text = [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim();
+    const cap = b.querySelector('.cap')?.textContent || b.closest('.group').querySelector('h2').textContent;
+    return `${cap} ${/^[A-Z0-9]+$/.test(text) ? text : text.toLowerCase()}`;
+  }
+
+  function press(b, pointer) {
+    const cmd = b.dataset.cmd;
+    if (!live || held.has(cmd)) return;
+    if ((b.dataset.opp || '').split(' ').some(o => held.has(o))) return;   // never both directions at once
+    held.set(cmd, pointer);
+    b.classList.add('on');
+    navigator.vibrate?.(15);
+    changed();
+  }
+  function release(b) {
+    if (!held.delete(b.dataset.cmd)) return;
+    b.classList.remove('on');
+    changed();
+  }
+  function releaseAll() {
+    if (!held.size) return;
+    for (const cmd of held.keys()) byCmd.get(cmd).classList.remove('on');
+    held.clear();
+    changed();
+  }
+
+  for (const b of buttons) {
+    b.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
+      e.preventDefault();
+      b.setPointerCapture(e.pointerId);
+      press(b, e.pointerId);
+    });
+    const end = e => { if (held.get(b.dataset.cmd) === e.pointerId) release(b); };
+    b.addEventListener('pointerup', end);
+    b.addEventListener('pointercancel', end);
+    b.addEventListener('lostpointercapture', end);
+    b.addEventListener('pointermove', e => {
+      if (held.get(b.dataset.cmd) !== e.pointerId) return;
+      const r = b.getBoundingClientRect(), m = SLIDE_OFF_PX;
+      if (e.clientX < r.left - m || e.clientX > r.right + m || e.clientY < r.top - m || e.clientY > r.bottom + m) release(b);
+    });
+    b.addEventListener('keydown', e => {
+      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(b, 'key'); }
+    });
+    b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') release(b); });
+    b.addEventListener('blur', () => { if (held.get(b.dataset.cmd) === 'key') release(b); });
+    b.addEventListener('click', e => e.preventDefault());
+  }
+  control.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('blur', releaseAll);
+  addEventListener('pagehide', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+
+  // ---- screens ----
+  const tabs = [...control.querySelectorAll('[role=tab]')];
+  function showScreen(name) {
+    releaseAll();
+    for (const t of tabs) t.setAttribute('aria-selected', t.dataset.screen === name);
+    for (const s of control.querySelectorAll('.screen')) s.hidden = s.id !== 'screen-' + name;
+    try { localStorage.setItem('pro-engineer-screen', name); } catch {}
+  }
+  for (const t of tabs) t.addEventListener('click', () => showScreen(t.dataset.screen));
+  let first = 'spray';
+  try { first = localStorage.getItem('pro-engineer-screen') || first; } catch {}
+  showScreen(tabs.some(t => t.dataset.screen === first) ? first : 'spray');
+
+  // ---- what comes back from the machine ----
+  // Not wired yet: the status characteristic will call these. Until then they read "not read" / "–".
+  function setLamp(name, on) {
+    const el = control.querySelector(`[data-status="${name}"]`);
+    el.dataset.on = on;
+    el.textContent = on == null ? 'State not read' : on ? 'On' : 'Off';
+  }
+  function setReading(id, text) {
+    const el = $(id);
+    el.textContent = text ?? '–';
+    el.classList.toggle('none', text == null);
+  }
+  const reset = () => {
+    setLamp('master', null); setLamp('pto', null);
+    setReading('read-pressure', null); setReading('read-flow', null); setReading('read-steer', null);
+  };
+
+  // ---- link ----
+  link.addEventListener('link-up', e => {
+    $('ctl-device').textContent = e.detail.device.name || 'Interface';
+    reset();
+    live = true;
+    changed();
+    control.hidden = false;
+    clearInterval(beat);
+    beat = setInterval(() => transmit(), HEARTBEAT_MS);
+  });
+  link.addEventListener('link-down', () => {
+    releaseAll();
+    live = false;
+    clearInterval(beat);
+    control.hidden = true;   // the title screen shows the reconnect attempts
+  });
+  $('ctl-close').addEventListener('click', () => link.dispatchEvent(new Event('link-close')));
+
+  if (PREVIEW) {
+    $('ctl-drop').hidden = false;
+    $('ctl-drop').addEventListener('click', () => $('drop').click());
+  }
 }
 </script>
 </body>
