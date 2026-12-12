@@ -294,7 +294,7 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
 </form></dialog>
 <script>
 {
-  const APP_VERSION = '0.3.2';   // the only place the version is set
+  const APP_VERSION = '0.4.0';   // the only place the version is set
   const LOGO_HOLD_MS = 2700;     // logo alone on screen, including its power-up
 
   const splash = document.getElementById('splash');
@@ -352,6 +352,8 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
 {
   const SERVICE = '7a1e0001-5c3d-4b8e-9f20-4a5248505245';
   const INFO    = '7a1e0002-5c3d-4b8e-9f20-4a5248505245';   // read: firmware version as text
+  const CMD     = '7a1e0003-5c3d-4b8e-9f20-4a5248505245';   // write: the held buttons, every ~100 ms
+  const STATUS  = '7a1e0004-5c3d-4b8e-9f20-4a5248505245';   // notify: short text lines, "S:key=value"
   const CONNECT_TIMEOUT_MS = 10000;
   const RETRIES = 5, RETRY_GAP_MS = 1000;
   const PREVIEW = window.parent !== window;   // sandboxed preview: no Bluetooth, so simulate it
@@ -369,13 +371,23 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
         const server = await device.gatt.connect();
         const service = await server.getPrimaryService(SERVICE);
         const info = await service.getCharacteristic(INFO);
-        return new TextDecoder().decode(await info.readValue());   // a real reply, not just a connection
+        const firmware = new TextDecoder().decode(await info.readValue());   // a real reply, not just a connection
+        window.proLink = null;
+        try {   // firmware 0.1.x has no command/status characteristics: the link still works, buttons just do nothing
+          const cmd = await service.getCharacteristic(CMD);
+          const status = await service.getCharacteristic(STATUS);
+          status.addEventListener('characteristicvaluechanged', ev =>
+            panel.dispatchEvent(new CustomEvent('link-status', { detail: new TextDecoder().decode(ev.target.value) })));
+          await status.startNotifications();
+          window.proLink = { write: bytes => cmd.writeValueWithoutResponse(bytes) };
+        } catch (e) { console.debug('[PRO Engineer] no command channel:', e.message); }
+        return firmware;
       })();
       try { return await Promise.race([attempt, timeout]); }
-      catch (e) { attempt.catch(() => {}); device.gatt.disconnect(); throw e; }
+      catch (e) { attempt.catch(() => {}); window.proLink = null; device.gatt.disconnect(); throw e; }
       finally { clearTimeout(timer); }
     },
-    close: device => device.gatt.disconnect()
+    close: device => { window.proLink = null; device.gatt.disconnect(); }
   };
 
   const simulated = {
@@ -503,11 +515,35 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
   let live = false, beat = 0;
 
   // ---- what goes to the interface ----
-  // The command characteristic is not defined yet. When it is, transmit() writes the held set
-  // (button down / button up) and the heartbeat. PTO and master send a press only: the machine toggles them.
+  // The command characteristic takes 5 bytes: a 32 bit mask of the held buttons (little endian, bit n = CMDS[n])
+  // and a byte with the ticked spray lines (bit 0 = line 1). Sent on every change and as the 100 ms heartbeat.
+  // The interface releases everything if it hears nothing for ~300 ms. PTO and master send the press only: the machine toggles them.
+  const CMDS = ['master', 'pto', 'auto-manual', 'pressure-up', 'pressure-down', 'section-cut-left', 'section-cut-right',
+    'section-reset', 'boom-up', 'boom-down', 'inner-in', 'inner-out', 'intermediate-in', 'intermediate-out',
+    'outer-in', 'outer-out', 'tilt-left', 'tilt-right', 'incline-left-up', 'incline-left-down',
+    'incline-right-up', 'incline-right-down', 'steer-2ws', 'steer-4ws', 'steer-left', 'steer-right'];
+  let writing = false, again = false;
+  async function send() {
+    const link = window.proLink;
+    if (!link) return;
+    if (writing) { again = true; return; }   // a write is still in flight: send the latest state right after it
+    writing = true;
+    try {
+      do {
+        again = false;
+        let mask = 0;
+        for (const cmd of held.keys()) { const i = CMDS.indexOf(cmd); if (i >= 0) mask |= 1 << i; }
+        let lines = 0;
+        for (const n of sprayLines()) lines |= 1 << (n - 1);
+        await link.write(new Uint8Array([mask & 255, (mask >> 8) & 255, (mask >> 16) & 255, (mask >>> 24) & 255, lines]));
+      } while (again);
+    } catch (e) { console.debug('[PRO Engineer] write failed:', e.message); }
+    writing = false;
+  }
   function transmit(reason) {
     if (!live) return;
     if (reason) console.debug('[PRO Engineer] held:', [...held.keys()].join(', ') || 'nothing', '| lines:', sprayLines().join(',') || 'none');
+    send();
   }
 
   function changed() {
@@ -597,7 +633,7 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
   showScreen(tabs.some(t => t.dataset.screen === first) ? first : 'spray');
 
   // ---- what comes back from the machine ----
-  // Not wired yet: the status characteristic will call these. Until then they read "not read" / "–".
+  // The status characteristic sends lines like "S:pto=1". Until one arrives a lamp reads "State not read" and a readout "–".
   function setLamp(name, on) {
     const el = control.querySelector(`[data-status="${name}"]`);
     el.dataset.on = on;
@@ -614,6 +650,19 @@ body{background:var(--paper);color:var(--navy);font-family:"Saira Wide","Arial",
     el.textContent = text ?? '–';
     el.classList.toggle('none', text == null);
   }
+  // S:pto  spray pump PTO lamp (cab LED 15)      S:mst   spray master lamp (joystick pod LED 4)
+  // S:auto pressure loop, 1 = auto               S:steer steering mode, 2 = 2WS, 3 = 4WS, 4 = 4WS special
+  link.addEventListener('link-status', e => {
+    for (const line of String(e.detail).split('\n')) {
+      const m = /^S:([a-z0-9]+)=([0-9A-Fa-f]+)$/.exec(line.trim());
+      if (!m) continue;
+      const val = parseInt(m[2], 10);
+      if (m[1] === 'pto') setLamp('pto', val === 1);
+      else if (m[1] === 'mst') setLamp('master', val === 1);
+      else if (m[1] === 'auto') setLoop(val === 1 ? 'auto' : 'manual');
+      else if (m[1] === 'steer') setReading('read-steer', val === 2 ? '2WS' : val === 3 ? '4WS' : val === 4 ? '4WS special' : null);
+    }
+  });
   const reset = () => {
     setLamp('master', null); setLamp('pto', null); setLoop(null);
     setReading('read-pressure', null); setReading('read-flow', null); setReading('read-steer', null);
